@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'net.sudannet.tv'
+    compileSdk 35
+    defaultConfig {
+        applicationId "net.sudannet.tv"
+        minSdk 24
+        targetSdk 34
+        versionCode 3
+        versionName "0.3"
+    }
+    def sp = System.getenv("SNTV_STORE_PASS")
+    def kp = System.getenv("SNTV_KEY_PASS")
+    signingConfigs {
+        release {
+            storeFile file("sntv.keystore")
+            storePassword sp
+            keyAlias "sntv"
+            keyPassword kp
+        }
+    }
+    buildTypes {
+        release { if (sp != null && kp != null) signingConfig signingConfigs.release; minifyEnabled false }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+    testOptions { unitTests.includeAndroidResources = true; unitTests.returnDefaultValues = true }
+}
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.8.0'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.8.0'
+    implementation 'androidx.media3:media3-ui:1.8.0'
+    implementation 'androidx.recyclerview:recyclerview:1.4.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+}
