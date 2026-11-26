@@ -26,7 +26,7 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build debug APK (CI debug signing only; release keystore never leaves the vault)
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon assembleDebug assembleDebugAndroidTest
 
       - name: Enable KVM (required for x86_64 emulator hardware acceleration)
         run: |
