@@ -1,40 +1,64 @@
 #!/usr/bin/env bash
-# Run 7 scope (parent-approved focus): navigation diagnosis + real playback proof.
-# No home/search re-verification (already proven 3x), no am start (impossible:
-# PlayerActivity not exported and google_apis shell has no root).
+# Run 7b: install both APKs, verify instrumentation registered, run NavDiagTest and
+# PlayerPlaybackTest as SEPARATE instrument calls (one failing never blocks the other).
+# Exit 0 is NOT evidence: each result is parsed; missing tests / INSTRUMENTATION_FAILED => FAIL.
 set -uo pipefail
 mkdir -p shots
-ADB=adb
+APP=app/build/outputs/apk/debug/app-debug.apk
+TST=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+PKG=net.sudannet.tv
+RUNNER=$PKG.test/androidx.test.runner.AndroidJUnitRunner
+RESULT=shots/RESULT.txt
+: > $RESULT
+fail() { echo "FAIL: $*" | tee -a $RESULT; }
 
-$ADB logcat -c
-$ADB logcat > shots/full-logcat.txt &
+for f in $APP $TST; do [ -f "$f" ] || { fail "missing apk $f"; ls -R app/build/outputs/apk > shots/apk-tree.txt; exit 1; }; done
+adb install -r $APP > shots/install-app.txt 2>&1; cat shots/install-app.txt
+adb install -r $TST > shots/install-test.txt 2>&1; cat shots/install-test.txt
+grep -q Success shots/install-app.txt  || { fail "app install"; exit 1; }
+grep -q Success shots/install-test.txt || { fail "test apk install"; exit 1; }
+adb shell pm list instrumentation > shots/instrumentation-list.txt 2>&1
+grep -q "$PKG.test" shots/instrumentation-list.txt || { fail "instrumentation not registered"; exit 1; }
+echo "OK instrumentation registered" >> $RESULT
+
+adb logcat -c
+adb logcat > shots/full-logcat.txt &
 LOGPID=$!
 
-# Both instrumented tests in one session (same app process):
-#  - NavDiagTest: 3-way click-path probe (performClick / dispatchTouchEvent / espresso)
-#  - PlayerPlaybackTest: internal PlayerActivity launch + ExoPlayer state/position checks
-$ADB shell am instrument -w -e class net.sudannet.tv.NavDiagTest,net.sudannet.tv.PlayerPlaybackTest \
-  net.sudannet.tv.test/androidx.test.runner.AndroidJUnitRunner > shots/instrument.txt 2>&1 &
-INSTR=$!
+# ---- Test 1: click-path probe
+adb shell am instrument -w -e class net.sudannet.tv.NavDiagTest $RUNNER > shots/instrument-nav.txt 2>&1
+if grep -q 'INSTRUMENTATION_FAILED' shots/instrument-nav.txt || ! grep -qE '^(OK \(1 test\)|FAILURES)' shots/instrument-nav.txt; then
+  if grep -q 'FAILURES!!!' shots/instrument-nav.txt; then echo "NAV: test ran and FAILED (see instrument-nav.txt)" >> $RESULT
+  else fail "NAV: test did not run / instrumentation failed"; fi
+else echo "NAV: test ran and PASSED" >> $RESULT; fi
 
-# When the playback test logs PLAYDIAG_READY, capture two live frames 10s apart
-# as pixel-level corroboration of the in-test position/video-size evidence.
+# ---- Test 2: playback, with live frames when it reaches READY
+adb shell am instrument -w -e class net.sudannet.tv.PlayerPlaybackTest $RUNNER > shots/instrument-play.txt 2>&1 &
+INSTR=$!
 READY=0
 for i in $(seq 1 90); do
-  if grep -q 'PLAYDIAG_READY' shots/full-logcat.txt 2>/dev/null; then READY=1; break; fi
-  if ! kill -0 $INSTR 2>/dev/null; then break; fi
+  grep -q 'PLAYDIAG_READY' shots/full-logcat.txt 2>/dev/null && { READY=1; break; }
+  kill -0 $INSTR 2>/dev/null || break
   sleep 2
 done
 if [ "$READY" = "1" ]; then
-  $ADB exec-out screencap -p > shots/10-player-live-a.png
+  adb exec-out screencap -p > shots/10-player-live-a.png
   sleep 10
-  $ADB exec-out screencap -p > shots/11-player-live-b.png
+  adb exec-out screencap -p > shots/11-player-live-b.png
   md5sum shots/10-player-live-a.png shots/11-player-live-b.png > shots/frames-md5.txt
 else
-  echo "no PLAYDIAG_READY seen; no live player frames captured" > shots/frames-md5.txt
+  echo "no PLAYDIAG_READY; no live frames" > shots/frames-md5.txt
 fi
 wait $INSTR
+sleep 2
 kill $LOGPID 2>/dev/null
+if grep -q 'INSTRUMENTATION_FAILED' shots/instrument-play.txt || ! grep -qE '^(OK \(1 test\)|FAILURES)' shots/instrument-play.txt; then
+  if grep -q 'FAILURES!!!' shots/instrument-play.txt; then echo "PLAY: test ran and FAILED (see instrument-play.txt)" >> $RESULT
+  else fail "PLAY: test did not run / instrumentation failed"; fi
+else echo "PLAY: test ran and PASSED" >> $RESULT; fi
 
 grep -E 'NAVDIAG|PLAYDIAG' shots/full-logcat.txt > shots/diag-lines.txt
-echo "phase-done ready=$READY"
+cat $RESULT
+# Job conclusion: red when any test did not run; test assertion failures are kept as results.
+grep -q '^FAIL' $RESULT && exit 1
+exit 0
