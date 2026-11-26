@@ -19,6 +19,10 @@ shot 01-home-grid
 tap_pct 50 12; sleep 1
 adb shell input text "beIN"; sleep 3
 shot 02-search-beIN
+# Dismiss the IME first: while the keyboard window is touch-modal, the first
+# outside tap is consumed as dismiss and never reaches the card.
+adb shell input keyevent KEYCODE_BACK; sleep 1
+shot 02b-keyboard-dismissed
 # Open the beIN channel straight from the search results: locate its card
 # via the UI hierarchy instead of guessed coordinates.
 adb shell uiautomator dump /sdcard/ui-search.xml >/dev/null
