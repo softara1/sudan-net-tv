@@ -8,6 +8,7 @@ android {
         targetSdk 34
         versionCode 3
         versionName "0.3"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
     def sp = System.getenv("SNTV_STORE_PASS")
     def kp = System.getenv("SNTV_KEY_PASS")
@@ -32,4 +33,8 @@ dependencies {
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.14.1'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.6.1'
+    androidTestImplementation 'androidx.test.espresso:espresso-contrib:3.6.1'
+    androidTestImplementation 'androidx.test.espresso:espresso-intents:3.6.1'
 }
