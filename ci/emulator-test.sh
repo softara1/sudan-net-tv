@@ -19,10 +19,8 @@ shot 01-home-grid
 tap_pct 50 12; sleep 1
 adb shell input text "beIN"; sleep 3
 shot 02-search-beIN
-adb shell input keyevent KEYCODE_BACK; sleep 1
-adb shell input keyevent KEYCODE_BACK; sleep 2
-# Open first channel in the grid
-tap_pct 25 45; sleep 3
+# Open the beIN channel straight from the search results (search->open flow)
+tap_pct 50 45; sleep 3
 shot 03-player-opened
 # Let the HLS stream actually buffer and render
 sleep 25
