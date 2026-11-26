@@ -33,6 +33,7 @@ public class MainActivity extends Activity {
     private TextView status;
     private String selCat = CAT_ALL, query = "";
     private List<Channel> all = new ArrayList<>();
+    private String shownKey = null;
 
     private static int dp(android.content.Context c, float v) {
         return (int) (v * c.getResources().getDisplayMetrics().density + 0.5f);
@@ -191,6 +192,13 @@ public class MainActivity extends Activity {
             if (!query.isEmpty() && !c.name.contains(query)) continue;
             out.add(c);
         }
+        // Skip rebuilding when nothing visible changed (same channels, same order, same
+        // favourite states): avoids replacing stable cards under the user's finger.
+        StringBuilder kb = new StringBuilder();
+        for (Channel c : out) kb.append(c.id).append(favs.contains(c.id) ? '*' : '.').append(';');
+        String key = kb.toString();
+        if (grid.getAdapter() != null && key.equals(shownKey)) return;
+        shownKey = key;
         ChannelAdapter ad = new ChannelAdapter(out, favs, new ChannelAdapter.Listener() {
             @Override public void onPlay(Channel c) {
                 ArrayList<String> ids = new ArrayList<>();
@@ -206,8 +214,10 @@ public class MainActivity extends Activity {
                 applyFilter();
             }
         });
-        int span = Math.max(2, getResources().getDisplayMetrics().widthPixels / dp(this, 170));
-        grid.setLayoutManager(new GridLayoutManager(this, span));
+        if (grid.getLayoutManager() == null) {
+            int span = Math.max(2, getResources().getDisplayMetrics().widthPixels / dp(this, 170));
+            grid.setLayoutManager(new GridLayoutManager(this, span));
+        }
         grid.setAdapter(ad);
     }
 
