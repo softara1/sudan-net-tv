@@ -19,11 +19,26 @@ shot 01-home-grid
 tap_pct 50 12; sleep 1
 adb shell input text "beIN"; sleep 3
 shot 02-search-beIN
-# Open the beIN channel straight from the search results (search->open flow)
-tap_pct 50 45; sleep 3
+# Open the beIN channel straight from the search results: locate its card
+# via the UI hierarchy instead of guessed coordinates.
+adb shell uiautomator dump /sdcard/ui-search.xml >/dev/null
+adb pull /sdcard/ui-search.xml shots/ui-search.xml >/dev/null
+B=$(grep -o 'text="beIN SPORTS[^"]*"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' shots/ui-search.xml | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | head -1)
+echo "beIN bounds: $B" | tee shots/bein-bounds.txt
+if [ -n "$B" ]; then
+  CO=$(echo "$B" | tr -d '[]' | tr ',' ' ')
+  X1=$(echo $CO | awk '{print $1}'); Y1=$(echo $CO | awk '{print $2}')
+  X2=$(echo $CO | awk '{print $3}'); Y2=$(echo $CO | awk '{print $4}')
+  adb shell input tap $(( (X1+X2)/2 )) $(( (Y1+Y2)/2 ))
+else
+  tap_pct 75 45
+fi
+sleep 4
+adb shell dumpsys activity activities | grep -i -m2 -e 'topResumedActivity' -e 'ResumedActivity' | tee shots/activity-after-open.txt
 shot 03-player-opened
 # Let the HLS stream actually buffer and render
 sleep 25
+adb shell dumpsys activity activities | grep -i -m2 -e 'topResumedActivity' -e 'ResumedActivity' | tee shots/activity-after-25s.txt
 shot 04-player-playing-25s
 # Bring up player controls (single tap on video surface)
 tap_pct 50 50; sleep 2
