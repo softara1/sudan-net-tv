@@ -23,6 +23,17 @@ if cmd == "tap":
     if len(hits) <= idx: print("NOTFOUND", want, len(hits)); sys.exit(2)
     b = hits[idx]; x=(b[0]+b[2])//2; y=(b[1]+b[3])//2
     sh("shell","input","tap",str(x),str(y)); print("TAP", want, x, y)
+elif cmd == "chip":
+    want = sys.argv[2]
+    for attempt in range(6):
+        hits = [b for n,b in nodes(r) if n.get("text")==want]
+        if hits:
+            b=hits[0]; x=(b[0]+b[2])//2; y=(b[1]+b[3])//2
+            sh("shell","input","tap",str(x),str(y)); print("TAP chip", want, x, y); sys.exit(0)
+        if attempt < 3: sh("shell","input","swipe","60","185","300","185","250")
+        else: sh("shell","input","swipe","300","185","60","185","250")
+        time.sleep(1); r = dump()
+    print("NOTFOUND chip", want); sys.exit(2)
 elif cmd == "tap-class":
     cls = sys.argv[2]
     hits = [b for n,b in nodes(r) if n.get("class")==cls]
