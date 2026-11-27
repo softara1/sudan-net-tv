@@ -5,15 +5,11 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Loads the channel list: the reviewed pinned release (same build the Sudan Net TV page serves), bundled snapshot as fallback. Only player-supported types (hls, mp4) are kept. */
+/** Loads the channel list: the bundled snapshot of the 12 reviewed channels only (no network list fetch). Only player-supported types (hls, mp4) are kept. */
 public class DataLoader {
-    public static final String DATA_URL =
-        "https://cdn.jsdelivr.net/gh/softara1/softara@v3.0.2/tv/live/data/softara-live-data.js";
     /** Trial build: only these reviewed channels (official broadcaster streams) are shown. */
     private static final java.util.Set<String> ALLOWED = new java.util.HashSet<>(java.util.Arrays.asList(
         "ch-aj", "ch-ajm", "ch-aje", "ch-alarabiya", "ch-alarabiya-biz", "ch-sna",
@@ -26,17 +22,15 @@ public class DataLoader {
 
     public static synchronized List<Channel> load(Context ctx) throws Exception {
         if (cached != null) return cached;
-        String raw = null;
-        try { raw = fetch(DATA_URL); } catch (Exception ignored) { }
-        if (raw == null) raw = readAsset(ctx);
-        cached = parse(raw);
+        // Trial build: reads ONLY the bundled snapshot, which holds the 12 reviewed channels.
+        // The full CDN list is never downloaded.
+        cached = parse(readAsset(ctx));
         return cached;
     }
 
     public static synchronized void refresh(Context ctx) throws Exception {
-        String raw = fetch(DATA_URL);
-        List<Channel> fresh = parse(raw);
-        cached = fresh;
+        // No network refresh in the trial build: reload the bundled 12-channel snapshot.
+        cached = parse(readAsset(ctx));
         cachedCats = null;
     }
 
@@ -80,17 +74,6 @@ public class DataLoader {
             if (supported && ALLOWED.contains(c.id) && c.src.length() > 0) out.add(c);
         }
         return out;
-    }
-
-    private static String fetch(String url) throws Exception {
-        HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
-        con.setConnectTimeout(7000);
-        con.setReadTimeout(9000);
-        con.setRequestProperty("User-Agent", "SudanNetTV/0.1");
-        try {
-            if (con.getResponseCode() != 200) throw new IllegalStateException("http " + con.getResponseCode());
-            return slurp(con.getInputStream());
-        } finally { con.disconnect(); }
     }
 
     private static String readAsset(Context ctx) throws Exception {
