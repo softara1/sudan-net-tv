@@ -130,13 +130,7 @@ public class MainActivity extends Activity {
         ex.execute(() -> {
             try {
                 List<Channel> list = DataLoader.load(this);
-                // Best-effort refresh from network for next launch freshness
-                runOnUiThread(() -> { all = list; buildCats(); applyFilter(); loading.setVisibility(View.GONE); });
-                try {
-                    DataLoader.refresh(this);
-                    List<Channel> fresh = DataLoader.getCached();
-                    runOnUiThread(() -> { all = fresh; buildCats(); applyFilter(); updateStatus(); });
-                } catch (Exception ignored) { }
+                runOnUiThread(() -> { all = list; buildCats(); applyFilter(); updateStatus(); loading.setVisibility(View.GONE); });
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     loading.setVisibility(View.GONE);
