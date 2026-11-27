@@ -26,6 +26,17 @@ public class DataLoadTest {
         assertTrue(first.src.endsWith(".m3u8"));
     }
 
+    @Test public void bundledSnapshotHoldsOnlyTheTwelveReviewedChannels() throws Exception {
+        java.io.InputStream in = org.robolectric.RuntimeEnvironment.getApplication().getAssets().open("channels-snapshot.js");
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192]; int n;
+        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+        String raw = b.toString("UTF-8");
+        org.json.JSONObject root = new org.json.JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
+        assertEquals(12, root.getJSONArray("items").length());
+        assertTrue("snapshot must stay small", raw.length() < 20000);
+    }
+
     @Test public void favouritesRoundTrip() {
         Context ctx = org.robolectric.RuntimeEnvironment.getApplication();
         assertFalse(FavStore.isFav(ctx, "ch-aj"));
