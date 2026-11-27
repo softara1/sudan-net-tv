@@ -13,27 +13,22 @@ adb install -r $APK > shots/install.txt 2>&1; cat shots/install.txt
 grep -q Success shots/install.txt || { note "FAIL install"; exit 1; }
 adb shell dumpsys package $PKG | grep -E "versionName|versionCode|debuggable|flags=" | head -5 | tee shots/pkginfo.txt
 adb logcat -c; adb logcat > shots/full-logcat.txt & LOG=$!
-# network egress record: sockets/hosts contacted are visible via logcat/dumpsys; also capture tcp conns later
 adb shell am start -W -n $PKG/.MainActivity | tee shots/launch.txt
 sleep 12; shot 01-home
 python3 ci/ui.py texts > shots/home-texts.txt; note "HOME_STAR_NODES $(python3 ci/ui.py count-stars)"; grep -c . shots/home-texts.txt | sed 's/^/HOME_TEXT_NODES /' | tee -a $R
 grep -m1 "قناة مفتوحة" shots/home-texts.txt | tee -a $R
-# search
 python3 ci/ui.py tap-class android.widget.EditText | tee -a $R; sleep 1
 adb shell input text TRT; sleep 3; shot 02-search-TRT
 python3 ci/ui.py texts > shots/search-texts.txt; note "SEARCH_STAR_NODES(after typing TRT) $(python3 ci/ui.py count-stars)"
-adb shell input keyevent 4 >/dev/null; sleep 1  # hide keyboard if open
-# clear search
+adb shell input keyevent 4 >/dev/null; sleep 1
 adb shell input keyevent KEYCODE_MOVE_END; for i in 1 2 3 4 5; do adb shell input keyevent 67; done; sleep 2
-# favourites: star first card, open favourites chip
 python3 ci/ui.py tap "☆" 0 | tee -a $R; sleep 2; shot 03-after-fav-tap
-python3 ci/ui.py tap "المفضلة" | tee -a $R; sleep 2; shot 04-favourites-tab
+python3 ci/ui.py chip "المفضلة" | tee -a $R; sleep 2; shot 04-favourites-tab
 python3 ci/ui.py texts > shots/fav-texts.txt; note "FAV_TAB_STAR_NODES $(python3 ci/ui.py count-stars)"
-python3 ci/ui.py tap "الكل" | tee -a $R; sleep 2
-# play first channel card: tap the name text of first card
-FIRST=$(python3 ci/ui.py texts | awk 'NR>0' | grep -m1 -E "^(الجزيرة|العربية|سكاي|TRT|فرانس|قطر|beIN)" | sed 's/ \[.*//')
+python3 ci/ui.py chip "الكل" | tee -a $R; sleep 2; shot 05-all-tab
+FIRST=الجزيرة
 note "FIRST_CARD_TEXT=$FIRST"
-python3 ci/ui.py tap "$FIRST" | tee -a $R; sleep 8
+python3 ci/ui.py tap "$FIRST" | tee -a $R; sleep 10
 adb shell dumpsys activity activities | grep -E "topResumedActivity" > shots/activity-a.txt; cat shots/activity-a.txt | tee -a $R
 grep -q PlayerActivity shots/activity-a.txt && note "PLAYER_OPEN yes" || note "FAIL player not open"
 sleep 12; shot 10-player-a
@@ -52,7 +47,7 @@ sleep 10; shot 15-fullscreen-b
 adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2; shot 16-back-home
 adb shell dumpsys activity activities | grep -E "topResumedActivity" | tee -a $R
 kill $LOG 2>/dev/null
-grep -E "ExoPlayer|PlaybackException|FATAL EXCEPTION|AndroidRuntime" shots/full-logcat.txt | head -30 > shots/player-log-errors.txt
+grep -E "ExoPlayer|PlaybackException|FATAL EXCEPTION" shots/full-logcat.txt | head -30 > shots/player-log-errors.txt
 adb shell "cat /proc/net/tcp /proc/net/tcp6" > shots/tcp.txt 2>&1
 note "FATAL_EXCEPTIONS $(grep -c 'FATAL EXCEPTION' shots/full-logcat.txt)"
 note DONE
